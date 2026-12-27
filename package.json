@@ -1,0 +1,14 @@
+{
+  "name": "hamster-ball",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bake": "node --max-old-space-size=8192 tools/platforms.mjs",
+    "start": "node server.mjs",
+    "phone": "PHONE=1 PORT=5189 node server.mjs",
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "playwright": "1.66.1" }
+}
