@@ -1,8 +1,15 @@
 // A bonus maze of candy walls under the open sky. It is built far away from the house and reuses the walk grid.
 import * as THREE from 'three'; import { Nav, Occ } from './nav.js'; import { rng } from './rng.js'; import { add as put, mat, rainbowDoor, canvasTexture } from './models.js';
 const N = 9, S = 4, H = 1.05, X0 = 200, Z0 = 200, W = N * S;
+// A pillar of rainbow light that comes down from the sky on the exit, so the player can see it over the walls.
+const SKY = 70, FALL = 1.3;
+function beacon() {
+  const g = new THREE.Group(), u = { t: { value: 0 }, low: { value: 0 } }, beam = (r, k) => { const geo = new THREE.CylinderGeometry(r * 1.5, r, SKY, 40, 1, true); geo.translate(0, SKY / 2, 0); const m = put(g, geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...u, k: { value: k } }, vertexShader: 'varying vec2 q; varying float e; void main(){ q=vec2(uv.x,position.y); vec4 v=modelViewMatrix*vec4(position,1.); e=abs(dot(normalize(normalMatrix*normal),normalize(-v.xyz))); gl_Position=projectionMatrix*v; }', fragmentShader: 'uniform float t,low,k; varying vec2 q; varying float e; void main(){ if(q.y<low) discard; vec3 c=.5+.5*cos(6.283*(q.x*2.+t*.12+q.y*.03+vec3(0.,.33,.67))); c*=c; float band=smoothstep(.55,1.,sin(q.y*1.7+t*5.+sin(q.x*12.566)*.8)); c=mix(c,vec3(1.,.8,.2),.2+band*.5); gl_FragColor=vec4(c*1.2,k*smoothstep(0.,.55,e)*(.62+band*.38)*(1.-smoothstep(38.,70.,q.y))); }' })); m.castShadow = m.receiveShadow = false; m.frustumCulled = false; };
+  beam(.62, .72); beam(.24, .95); const rings = [0, 1, 2].map(i => { const r = put(g, new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: ['#ffd93d', '#ff7fa8', '#6cc5ff'][i], transparent: true, depthWrite: false }), 0, .02 + i * .004); r.rotation.x = -Math.PI / 2; r.castShadow = r.receiveShadow = false; return r; });
+  return { g, update(t, age, far = 0) { const wide = Math.min(2.6, Math.max(1, far / 7)); /* far away it is wider, so it stays easy to see */ g.scale.set(wide, 1, wide); const f = Math.min(1, Math.max(0, age / FALL)); u.t.value = t; u.low.value = SKY * .6 * (1 - f * f); g.visible = age > 0; rings.forEach((r, i) => { const k = (t * .5 + i / 3) % 1; r.visible = f === 1; r.scale.setScalar(.4 + k * 1.3); r.material.opacity = (1 - k) * .9; }); } };
+}
 export class Candy {
-  constructor(scene) { this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
+  constructor(scene) { this.beacon = beacon(); this.age = 0; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
     const wall = canvasTexture(256, 256, (g, w) => { g.fillStyle = '#fff4f8'; g.fillRect(0, 0, w, w); g.fillStyle = '#ff9dc0'; for (let i = -4; i < 8; i++) { g.beginPath(); g.moveTo(i * 64, w); g.lineTo(i * 64 + 32, w); g.lineTo(i * 64 + 160, 0); g.lineTo(i * 64 + 128, 0); g.fill(); } }), floor = canvasTexture(256, 256, (g, w) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = ['#c9f3df', '#fff3c4', '#d5eaff', '#ffe0ee'][(i + j * 3) % 4]; g.fillRect(i * 64, j * 64, 64, 64); } }); for (const t of [wall, floor]) t.wrapS = t.wrapT = THREE.RepeatWrapping; floor.repeat.set(W / 4, W / 4); this.mats = [new THREE.MeshStandardMaterial({ map: wall, roughness: .4 }), new THREE.MeshStandardMaterial({ map: floor, roughness: .7 })]; }
   build(seed) {
     const R = rng(seed); for (const c of [...this.group.children]) { c.geometry?.dispose(); this.group.remove(c); }
@@ -14,6 +21,7 @@ export class Candy {
     const c = .1, n = Math.round(W / c), blk = new Uint8Array(n * n), oc = .2, on = [W / oc, 6, W / oc], od = new Uint8Array(on[0] * on[1] * on[2]), boxes = [];
     const add = (x0, x1, z0, z1) => { boxes.push([x0, x1, z0, z1]); for (let i = Math.max(0, Math.floor((x0 - .25) / c)); i < Math.min(n, (x1 + .25) / c); i++) for (let j = Math.max(0, Math.floor((z0 - .25) / c)); j < Math.min(n, (z1 + .25) / c); j++) blk[i + n * j] = 1; for (let i = Math.max(0, Math.floor(x0 / oc)); i < Math.min(on[0], x1 / oc); i++) for (let k = Math.max(0, Math.floor(z0 / oc)); k < Math.min(on[2], z1 / oc); k++) for (let y = 0; y < 6; y++) od[i + on[0] * (y + on[1] * k)] = 255; };
     for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) { if (V[i][j]) add(i * S - .1, i * S + .1, j * S - .1, j * S + S + .1); if (Hh[j][i]) add(j * S - .1, j * S + S + .1, i * S - .1, i * S + .1); } for (let k = 0; k < 22; k++) { const x = (1 + R.int(N - 1)) * S, z = (1 + R.int(N - 1)) * S; add(x - .35, x + .35, z - .35, z + .35); }
+    this.boxes = boxes; this.plan = null; this.x0 = X0; this.z0 = Z0; this.size = W;
     // walk grid (rows run to -z in Nav, so rows are mirrored)
     const counts = new Uint8Array(n * n), hs = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!blk[i + n * (n - 1 - j)]) counts[i + n * j] = 1; const free = counts.reduce((a, b) => a + b, 0);
     this.nav = new Nav({ x0: X0, y0: -(Z0 + W), nx: n, nz: n, cell: c }, counts, new Int16Array(free)); this.occ = new Occ({ n: on, cell: oc, min: [X0, 0, Z0] }, od); 
@@ -23,8 +31,11 @@ export class Candy {
     const f = mk(new THREE.PlaneGeometry(W, W), this.mats[1]); f.rotation.x = -Math.PI / 2; f.position.set(X0 + W / 2, 0, Z0 + W / 2);
     const cell = (i, j) => ({ x: X0 + (i + .5) * S, y: 0, z: Z0 + (j + .5) * S }); this.start = cell(1 + R.int(3), 1 + R.int(N - 2)); const D = this.nav.flood(this.start); let best = null; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const q = cell(i, j), d = D[this.nav.even(this.nav.nearest(q.x, 0, q.z, .8))]; if (d > 26 && d < 60 && (V[i + 1][j] || V[i][j]) && (!best || R() < .2)) best = { ...q, d, side: V[i + 1][j] ? 1 : -1 }; }
     if (!best) return this.build(seed + 1); const ex = best.x + best.side * 1.86; this.exit = { x: ex - best.side * .5, y: .5, z: best.z }; const d = rainbowDoor({ x: ex + best.side * .02, y: 0, z: best.z, yaw: -best.side * Math.PI / 2 }, true); this.group.add(d);
+    this.group.add(this.beacon.g); this.beacon.g.position.set(this.exit.x, 0, this.exit.z); this.age = -.9; this.beacon.update(0, this.age);   // it falls when the white fade is over
     const cream = mat('#fffdf5', .6); for (const [a, b, d, e] of boxes) { const long = b - a > e - d, L = long ? b - a : e - d; if (L < 1) { const s = put(this.group, new THREE.SphereGeometry(.42, 24, 18), mat(['#ff9dc0', '#8fd8ff', '#ffe066', '#b5ec9f'][R.int(4)], .3), X0 + (a + b) / 2, H + .35, Z0 + (d + e) / 2); s.castShadow = true; } else { const t = put(this.group, new THREE.CapsuleGeometry(.15, L, 6, 14), cream, X0 + (a + b) / 2, H, Z0 + (d + e) / 2); if (long) t.rotation.z = Math.PI / 2; else t.rotation.x = Math.PI / 2; } }
     this.seeds = []; for (let i = 0; i < 24; i++) { const q = cell(R.int(N), R.int(N)); this.seeds.push({ x: q.x + R.range(-1, 1), y: 0, z: q.z + R.range(-1, 1) }); }
     return this;
   }
+  // Returns true at the moment when the beacon reaches the ground
+  update(dt, t, p) { const a = this.age; this.age += dt; this.beacon.update(t, this.age, Math.hypot(p.x - this.exit.x, p.z - this.exit.z)); return a < FALL && this.age >= FALL; }
 }

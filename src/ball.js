@@ -36,7 +36,7 @@ export class Ball {
   }
   bounce(axis) { const s = Math.abs(this.v[axis]); if (s > 1.1) this.events.push(['bump', s]); this.v[axis] *= this.fly > 0 ? -.75 : -.35; }
   slide(dt, S) { // between a sofa and the floor: move to the nearest place that can hold the ball
-    const p = this.p, n = S.nav, k = n.nearest(p.x, p.y, p.z, .7, .5); if (k < 0) { this.rescue(); return; } const q = n.pos(k), dx = q[0] - p.x, dz = q[2] - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 2.6); if (d > .001) { p.x += dx / d * s; p.z += dz / d * s; }
+    const p = this.p, n = S.nav, k = n.nearest(p.x, p.y, p.z, .7, .5); if (k < 0) { this.rescue(); return; } const q = n.pos(k), dx = q[0] - p.x, dz = q[2] - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 2.6); if (d > .02) { p.x += dx / d * s; p.z += dz / d * s; } else { p.y = q[1]; this.ground = true; this.kind = 'floor'; }   // it is there: stand up, for example out of the side of a stair
   }
   rescue() { Object.assign(this.p, this.safe); this.v.x = this.v.y = this.v.z = 0; this.ground = true; }
 }

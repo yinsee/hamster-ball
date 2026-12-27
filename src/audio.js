@@ -1,8 +1,10 @@
 // All sounds are made here: a happy tune, bells, pops, squeaks and meows. No recordings.
-const N = { C: 0, D: 2, E: 4, G: 7, A: 9 }, hz = m => 440 * 2 ** ((m - 69) / 12);
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+const STEP = .3, _ = null, CHORDS = [[48, 4], [45, 3], [41, 4], [43, 4], [48, 4], [45, 3], [43, 4], [48, 4]]; // C Am F G C Am G C: bass note, third
+const TUNE = [4, _, 7, _, 12, _, 7, _, 9, _, _, 7, 4, _, _, _, 5, _, 9, _, 12, _, 9, _, 7, _, _, 4, 2, _, _, _, 4, _, 7, _, 12, _, 7, _, 9, _, _, 7, 4, _, _, _, 2, _, 4, _, 7, _, 2, _, 0, _, _, _, _, _, _, _];
 export class Audio {
   constructor() { this.ready = false; this.vol = .7; this.night = 0; }
-  init() { if (this.ready) return; const c = this.ctx = new AudioContext(); this.master = c.createGain(); this.master.gain.value = this.vol; const k = c.createDynamicsCompressor(); k.threshold.value = -14; this.master.connect(k).connect(c.destination); this.fx = c.createGain(); this.fx.connect(this.master); this.music = c.createGain(); this.music.gain.value = .32; this.music.connect(this.master); const d = c.createDelay(); d.delayTime.value = .27; const f = c.createGain(); f.gain.value = .25; this.music.connect(d); d.connect(f).connect(d); const w = c.createGain(); w.gain.value = .3; d.connect(w).connect(this.master);
+  init() { if (this.ready) return; const c = this.ctx = new AudioContext(); this.master = c.createGain(); this.master.gain.value = this.vol; const k = c.createDynamicsCompressor(); k.threshold.value = -14; this.master.connect(k).connect(c.destination); this.fx = c.createGain(); this.fx.connect(this.master); this.music = c.createGain(); this.music.gain.value = .32; this.music.connect(this.master); const d = c.createDelay(); d.delayTime.value = STEP; const w = c.createGain(); w.gain.value = .12; this.music.connect(d); d.connect(w).connect(this.master);
     const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; s.loop = true; this.rollF = c.createBiquadFilter(); this.rollF.type = 'lowpass'; this.rollF.frequency.value = 300; this.rollG = c.createGain(); this.rollG.gain.value = 0; s.connect(this.rollF).connect(this.rollG).connect(this.fx); s.start(); this.next = c.currentTime + .2; this.beat = 0; this.ready = true; }
   setVolume(v) { this.vol = v; if (this.ready) this.master.gain.value = v; }
   roll(speed, ground) { if (!this.ready) return; const t = this.ctx.currentTime; this.rollG.gain.setTargetAtTime(ground ? Math.min(.16, speed * .035) : 0, t, .06); this.rollF.frequency.setTargetAtTime(180 + speed * 150, t, .06); }
@@ -21,12 +23,12 @@ export class Audio {
       case 'bonk': T({ f: 520, to: 140, d: .22, g: .4, type: 'triangle' }); T({ f: 1050, d: .3, g: .12 }); P(600, .08, .4); break; case 'whoosh': P(700, .3, .35); break; case 'ding': T({ f: hz(88), d: .6, g: .16 }); T({ f: hz(84), t: .18, d: .8, g: .16 }); break; case 'meow': this.meow(rate, .55, 0, .2 * g); break; case 'mew': this.meow(1.5 * rate, .26, 0, .16 * g); break; case 'laugh': [0, .17, .34].forEach((t, i) => this.meow((1.5 - i * .1) * rate, .15, t, .17 * g)); break; case 'purr': for (let i = 0; i < 12; i++) P(150, .05, .5, i * .07); break; case 'morning': [79, 84, 88, 84, 91].forEach((m, i) => T({ f: hz(m), t: i * .14, d: .5, g: .13 })); break;
     } this.pan = null;
   }
-  // The tune: soft bells over a walking bass. It is slower and quieter at night.
+  // The tune: a slow music box over a soft bass. One step is half a beat. After each tune, the bass plays alone and the ear can rest.
   tick() {
     if (!this.ready || this.ctx.state !== 'running') return; const c = this.ctx; if (this.next < c.currentTime - .5) this.next = c.currentTime + .05; while (this.next < c.currentTime + .15) {
-      const i = this.beat % 64, bar = i >> 3, t = Math.max(0, this.next - c.currentTime), root = [60, 57, 65, 67, 60, 64, 65, 67][bar], minor = bar === 1 || bar === 5, ch = [0, minor ? 3 : 4, 7, 12], M = o => this.tone({ ...o, t, out: this.music }), quiet = 1 - this.night * .45;
-      if (i % 4 === 0) M({ f: hz(root - 24 + (i % 8 ? 7 : 0)), d: .34, g: .3 * quiet, type: 'triangle' }); if (i % 2 === 1 && this.night < .6) M({ f: hz(root + ch[(i >> 1) % 3]), d: .14, g: .07, type: 'triangle' });
-      const tune = [12, 0, 16, 12, 19, 0, 16, 0, 12, 0, 9, 0, 12, 16, 0, 0, 17, 0, 21, 17, 24, 0, 21, 0, 19, 0, 23, 19, 26, 0, 0, 0, 24, 0, 19, 16, 19, 0, 0, 16, 16, 0, 19, 0, 23, 0, 19, 0, 21, 17, 0, 21, 24, 0, 21, 0, 23, 0, 19, 23, 24, 0, 0, 0][i], rest = (this.beat >> 6) % 3 === 2 && i < 32; if (tune && !rest) { M({ f: hz(60 + tune), d: .5, g: .2 * quiet }); M({ f: hz(72 + tune), d: .22, g: .05 * quiet }); } this.next += .19 + this.night * .06; this.beat++; }
+      const i = this.beat % 64, [root, third] = CHORDS[i >> 3], k = i % 8, t = Math.max(0, this.next - c.currentTime), quiet = 1 - this.night * .4, M = (m, d, g, type) => this.tone({ f: hz(m), t, d, g: g * quiet, type, a: .012, out: this.music });
+      if (k === 0) M(root, 1.1, .3); if (k === 4) M(root + 7, .9, .2); if (k === 2 || k === 6) { M(root + 12 + third, .4, .07, 'triangle'); M(root + 19, .4, .07, 'triangle'); }
+      const n = TUNE[i]; if (n !== null && (this.beat >> 6) % 2 === 0) M(72 + n, 1, .2); this.next += STEP; this.beat++; }
   }
   pause(p) { if (this.ready) p ? this.ctx.suspend() : this.ctx.resume(); }
 }
